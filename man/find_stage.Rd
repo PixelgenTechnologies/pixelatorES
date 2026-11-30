@@ -9,7 +9,8 @@ find_stage(filepath, allow_unknown = FALSE, stages)
 \arguments{
 \item{filepath}{A file path}
 
-\item{allow_unknown}{Whether to allow unknown stages (default: FALSE)}
+\item{allow_unknown}{Whether to allow unknown stages (default: FALSE). When
+\code{TRUE}, an unmatched parent directory name is returned unchanged.}
 
 \item{stages}{A character vector of legal stage names, required. Inside a
 build pass \code{es_data$stages$all}; elsewhere use
@@ -19,5 +20,10 @@ build pass \code{es_data$stages$all}; elsewhere use
 The name of the stage it comes from
 }
 \description{
-Determine which pixelator stage a file comes from
+The stage is taken from the file suffix (such as \code{.layout.pxl}) or, failing
+that, from the parent directory name. Stage names in \code{stages} are snake_case,
+but a suffix or directory name may use kebab-case instead, as nf-core/pixelator
+publishes it (for example \code{graph-collapse}). Hyphens are read as underscores,
+so both spellings resolve to the same stage. The returned name is always the
+snake_case name from \code{stages}.
 }

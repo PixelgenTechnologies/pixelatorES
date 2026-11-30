@@ -158,6 +158,93 @@ test_that("File location works as expected", {
   )
 })
 
+test_that("kebab-case stage directories resolve to snake_case stages", {
+  edgelist_stages <- get_es_workflow_stages("edgelist_aggregate")$all
+
+  expect_equal(
+    c(
+      kebab = find_stage(
+        "run/pixelator/graph-collapse/pool1.report.json",
+        stages = edgelist_stages
+      ),
+      snake = find_stage(
+        "run/pixelator/graph_collapse/pool1.report.json",
+        stages = edgelist_stages
+      ),
+      meta = find_stage(
+        "run/pixelator/graph-collapse/pool1.meta.json",
+        stages = edgelist_stages
+      ),
+      other_stage = find_stage(
+        "run/pixelator/sample-calling/pool1.report.json",
+        stages = edgelist_stages
+      )
+    ),
+    c(
+      kebab = "graph_collapse", snake = "graph_collapse",
+      meta = "graph_collapse", other_stage = "sample_calling"
+    )
+  )
+
+  # A kebab-case directory that is not a stage stays unknown
+  expect_equal(
+    find_stage(
+      "run/pixelator/not-a-stage/pool1.report.json",
+      allow_unknown = TRUE,
+      stages = edgelist_stages
+    ),
+    "not-a-stage"
+  )
+  expect_error(find_stage(
+    "run/pixelator/not-a-stage/pool1.report.json",
+    stages = edgelist_stages
+  ))
+
+  # A vocabulary without the stage does not match it
+  expect_error(find_stage(
+    "run/pixelator/graph-collapse/pool1.report.json",
+    stages = get_es_workflow_stages("amplicon_demux")$all
+  ))
+
+  # Stage vocabularies must be snake_case, so a kebab-case name cannot clash
+  # with its snake_case spelling
+  hyphenated_stages <- get_es_workflow_stages("edgelist_aggregate")
+  hyphenated_stages$all[hyphenated_stages$all == "graph_collapse"] <- "graph-collapse"
+  expect_error(
+    pixelatorES:::.validate_es_workflow_stages(hyphenated_stages),
+    "snake_case"
+  )
+
+  # Reports from a raw pipeline output land on pool_qc_files$graph_collapse
+  run_dir <- tempfile("pixelatorES_graph_collapse_test_")
+  dir.create(file.path(run_dir, "pixelator", "graph-collapse"), recursive = TRUE)
+  on.exit(unlink(run_dir, recursive = TRUE), add = TRUE)
+  writeLines(
+    '{"sample_id": "pool1", "report_type": "graph-collapse", "nodes_collapsed_fraction": 0.1}',
+    file.path(run_dir, "pixelator", "graph-collapse", "pool1.report.json")
+  )
+  writeLines(
+    '{"command": "pixelator single-cell-pna graph-collapse"}',
+    file.path(run_dir, "pixelator", "graph-collapse", "pool1.meta.json")
+  )
+
+  paths <- get_file_paths(
+    data_folder = run_dir,
+    sample_sheet = tibble(
+      sample = "sample1", sample_alias = "S1", condition = "A", pool = "pool1"
+    ),
+    stages = get_es_workflow_stages("edgelist_aggregate"),
+    technology = "proxiome-v2"
+  )
+  expect_equal(
+    list(
+      stage = unname(paths$pool_qc_files$stage),
+      file = basename(paths$pool_qc_files$filename)
+    ),
+    list(stage = "graph_collapse", file = "pool1.report.json")
+  )
+})
+
 test_that("Custom stage vocabularies drive file discovery as expected", {
   custom_stages <- list(
     all = c("amplicon", "demux", "graph", "analysis"),

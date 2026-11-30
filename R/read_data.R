@@ -2,8 +2,16 @@
 #'
 #' Determine which pixelator stage a file comes from
 #'
+#' The stage is taken from the file suffix (such as `.layout.pxl`) or, failing
+#' that, from the parent directory name. Stage names in `stages` are snake_case,
+#' but a suffix or directory name may use kebab-case instead, as nf-core/pixelator
+#' publishes it (for example `graph-collapse`). Hyphens are read as underscores,
+#' so both spellings resolve to the same stage. The returned name is always the
+#' snake_case name from `stages`.
+#'
 #' @param filepath A file path
-#' @param allow_unknown Whether to allow unknown stages (default: FALSE)
+#' @param allow_unknown Whether to allow unknown stages (default: FALSE). When
+#'   `TRUE`, an unmatched parent directory name is returned unchanged.
 #' @param stages A character vector of legal stage names, required. Inside a
 #'   build pass `es_data$stages$all`; elsewhere use
 #'   `get_es_workflow_stages(workflow)$all`.
@@ -28,10 +36,14 @@ find_stage <-
       dirname(filepath) %>%
       str_remove(".*/")
 
-    if (suffix %in% stages) {
-      return(suffix)
-    } else if (filedir %in% stages) {
-      return(filedir)
+    suffix_stage <- .match_stage_name(suffix, stages)
+    if (!is.na(suffix_stage)) {
+      return(suffix_stage)
+    }
+
+    dir_stage <- .match_stage_name(filedir, stages)
+    if (!is.na(dir_stage)) {
+      return(dir_stage)
     } else if (allow_unknown) {
       return(filedir)
     } else {
@@ -42,6 +54,29 @@ find_stage <-
       )
     }
   }
+
+#' Match a file suffix or directory name to a stage
+#'
+#' Reads hyphens as underscores, so kebab-case (`graph-collapse`) and snake_case
+#' (`graph_collapse`) both match the same stage. Only an exact match against
+#' `stages` counts.
+#'
+#' @param name A file suffix or directory name. May be `NA`.
+#' @param stages A character vector of legal stage names.
+#'
+#' @return The matching snake_case stage name from `stages`, or `NA_character_`
+#'   when none matches.
+#'
+#' @noRd
+.match_stage_name <- function(name, stages) {
+  snake <- str_replace_all(name, "-", "_")
+
+  if (!is.na(snake) && snake %in% stages) {
+    return(snake)
+  }
+
+  return(NA_character_)
+}
 
 #' One reported count, or `NA` when the report does not carry it
 #'
