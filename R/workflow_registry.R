@@ -218,6 +218,17 @@
     }
   }
 
+  # Stage names are snake_case. File and directory names may use kebab-case,
+  # which `find_stage()` maps onto these names, so a hyphen here would be
+  # ambiguous.
+  hyphenated <- stages$all[str_detect(stages$all, "-")]
+  if (length(hyphenated) > 0) {
+    cli_abort(c(
+      "{.arg stages$all} must use snake_case stage names.",
+      "x" = "Hyphenated: {.val {hyphenated}}."
+    ))
+  }
+
   for (field in c("pool", "pxl_preference")) {
     field_label <- paste0("stages$", field)
     unknown <- setdiff(stages[[field]], stages$all)
