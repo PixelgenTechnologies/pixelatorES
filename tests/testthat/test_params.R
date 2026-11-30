@@ -161,11 +161,15 @@ test_that("print_pixelator_version works on the test data", {
 
   reordered_es_data <- pixelatorES:::new_es_data(list(
     data_folder = tmp_data_dir,
-    workflow = "amplicon_demux"
+    workflow = "amplicon_demux",
+    technology = "proxiome-v2"
   ))
   reordered_es_data$samplesheet <- custom_sheet
   reordered_es_data$sample_aliases <-
-    pixelatorES:::.sample_aliases_from_samplesheet(custom_sheet)
+    pixelatorES:::.sample_aliases_from_samplesheet(
+      custom_sheet,
+      technology = "proxiome-v2"
+    )
   reordered_es_data <- pixelatorES:::.fill_es_data_file_paths(reordered_es_data)
   expect_warning(
     reordered_es_data <- pixelatorES:::run_es_data_extractors(
