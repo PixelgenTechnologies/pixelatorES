@@ -61,27 +61,37 @@ find_stage <-
 #' Total the reads across the `edgelist` reports belonging to one pool or sample
 #'
 #' A pool or sample sequenced more than once has one `edgelist` report per
-#' fastq. Downstream stages only read `input_reads` and `output_reads` from
-#' `edgelist`, so when multiple `edgelist` reports are combined for a single
-#' group, those counts are summed. When a single `edgelist` report is present,
-#' the full report is kept unchanged.
+#' fastq. When multiple `edgelist` reports are combined for a single group,
+#' `input_reads` and `output_reads` are summed, and `q30_statistics$total` is
+#' the mean Q30 fraction of the reports, weighted by `input_reads`. Let `r_i` be
+#' the `input_reads` of report `i` and `q_i` its `q30_statistics$total`. The
+#' combined value is `sum(r_i * q_i) / sum(r_i)` over the reports with
+#' `r_i > 0` and a present `q_i`. It is `NA` when the reads sum to 0, or when no
+#' report has both a positive `r_i` and a `q_i`. Other `q30_statistics` fields,
+#' such as the per-segment fractions, are dropped. When a single `edgelist`
+#' report is present, the full report is kept unchanged.
 #'
 #' @param reports A list of parsed `edgelist` reports for a single pool or
 #'   sample.
 #'
-#' @return A list of the summed `input_reads` and `output_reads` when `reports`
-#'   has multiple elements, or the single parsed report when it has one.
+#' @return A list of the summed `input_reads` and `output_reads`, and
+#'   `q30_statistics$total`, when `reports` has multiple elements, or the single
+#'   parsed report when it has one.
 #'
 #' @noRd
 .total_edgelist_reads <- function(reports) {
-  total <- function(field) {
-    counts <- vapply(
+  scalars <- function(field) {
+    return(vapply(
       reports,
       function(report) {
         return(.scalar_qc_count(report[[field]]))
       },
       numeric(1)
-    )
+    ))
+  }
+
+  total <- function(field) {
+    counts <- scalars(field)
 
     if (all(is.na(counts))) {
       return(NA_real_)
@@ -90,9 +100,25 @@ find_stage <-
     return(sum(counts, na.rm = TRUE))
   }
 
+  weights <- scalars("input_reads")
+  fractions <- vapply(
+    reports,
+    function(report) {
+      return(.scalar_qc_count(report[["q30_statistics"]][["total"]]))
+    },
+    numeric(1)
+  )
+  usable <- !is.na(weights) & weights > 0 & !is.na(fractions)
+
+  q30_total <- NA_real_
+  if (any(usable)) {
+    q30_total <- sum(weights[usable] * fractions[usable]) / sum(weights[usable])
+  }
+
   return(list(
     input_reads = total("input_reads"),
-    output_reads = total("output_reads")
+    output_reads = total("output_reads"),
+    q30_statistics = list(total = q30_total)
   ))
 }
 
