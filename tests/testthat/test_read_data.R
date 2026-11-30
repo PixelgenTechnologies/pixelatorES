@@ -816,11 +816,11 @@ test_that("Edgelist discovery and multi-FASTQ QC aggregation work as expected", 
   on.exit(unlink(run_dir, recursive = TRUE), add = TRUE)
 
   writeLines(
-    '{"sample_id": "pool1", "report_type": "edgelist", "input_reads": 154689, "output_reads": 150000}',
+    '{"sample_id": "pool1", "report_type": "edgelist", "input_reads": 154689, "output_reads": 150000, "q30_statistics": {"total": 0.9, "umi1": 0.8}}',
     file.path(run_dir, "edgelist", "pool1.report.json")
   )
   writeLines(
-    '{"sample_id": "pool1", "report_type": "edgelist", "input_reads": 154908, "output_reads": 149000}',
+    '{"sample_id": "pool1", "report_type": "edgelist", "input_reads": 154908, "output_reads": 149000, "q30_statistics": {"total": 0.95, "umi1": 0.85}}',
     file.path(run_dir, "edgelist", "pool1_reseq.report.json")
   )
   writeLines(
@@ -859,6 +859,7 @@ test_that("Edgelist discovery and multi-FASTQ QC aggregation work as expected", 
   )
 
   # .read_qc_groups_soft combines multi-FASTQ edgelist reports by summing reads
+  # and weighting Q30 by input reads
   pool_qc <- pixelatorES:::.read_qc_groups_soft(
     files = paths$pool_qc_files,
     aliases = "pool1",
@@ -870,7 +871,10 @@ test_that("Edgelist discovery and multi-FASTQ QC aggregation work as expected", 
     pool_qc$value$pool1$edgelist,
     list(
       input_reads = 309597,
-      output_reads = 299000
+      output_reads = 299000,
+      q30_statistics = list(
+        total = (154689 * 0.9 + 154908 * 0.95) / (154689 + 154908)
+      )
     )
   )
 
@@ -896,6 +900,70 @@ test_that("Edgelist discovery and multi-FASTQ QC aggregation work as expected", 
         type = "qc_load",
         message = "its sample_id (pool9) is not a pool in the samplesheet."
       )
+    )
+  )
+})
+
+test_that("Combined edgelist reports carry a read-weighted Q30", {
+  report <- function(input_reads, output_reads, q30 = NULL) {
+    return(list(
+      input_reads = input_reads,
+      output_reads = output_reads,
+      q30_statistics = if (is.null(q30)) NULL else list(total = q30, umi1 = 0.5)
+    ))
+  }
+  combined <- function(...) {
+    return(pixelatorES:::.total_edgelist_reads(list(...)))
+  }
+
+  expect_equal(
+    list(
+      weighted = combined(report(100, 90, 0.9), report(300, 270, 0.5)),
+      # A report without a Q30 fraction does not contribute weight
+      missing_q30 = combined(report(100, 90, 0.9), report(300, 270)),
+      # A report without reads does not contribute weight
+      zero_reads = combined(report(0, 0, 0.1), report(300, 270, 0.5)),
+      no_q30 = combined(report(100, 90), report(300, 270)),
+      no_reads = combined(report(0, 0, 0.9), report(0, 0, 0.5))
+    ),
+    list(
+      weighted = list(
+        input_reads = 400, output_reads = 360,
+        q30_statistics = list(total = 0.6)
+      ),
+      missing_q30 = list(
+        input_reads = 400, output_reads = 360,
+        q30_statistics = list(total = 0.9)
+      ),
+      zero_reads = list(
+        input_reads = 300, output_reads = 270,
+        q30_statistics = list(total = 0.5)
+      ),
+      no_q30 = list(
+        input_reads = 400, output_reads = 360,
+        q30_statistics = list(total = NA_real_)
+      ),
+      no_reads = list(
+        input_reads = 0, output_reads = 0,
+        q30_statistics = list(total = NA_real_)
+      )
+    )
+  )
+
+  # A single report is kept unchanged, including per-segment fractions
+  tmp <- tempfile(fileext = ".report.json")
+  on.exit(unlink(tmp), add = TRUE)
+  writeLines(
+    '{"input_reads": 100, "output_reads": 90, "q30_statistics": {"total": 0.9, "umi1": 0.5}}',
+    tmp
+  )
+  expect_equal(
+    pixelatorES:::.load_stage_qc_files(
+      tibble(stage = "edgelist", filename = tmp)
+    )$edgelist,
+    list(
+      input_reads = 100L, output_reads = 90L,
+      q30_statistics = list(total = 0.9, umi1 = 0.5)
     )
   )
 })

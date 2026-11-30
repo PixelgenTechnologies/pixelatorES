@@ -96,7 +96,11 @@ test_that("edgelist_aggregate file discovery and multi-FASTQ qc_raw aggregation 
   qc_raw <- edgelist_aggregate_qc_raw(run_dir)
   expect_equal(
     qc_raw$pool_qc_files$pool1$edgelist,
-    list(input_reads = 309597, output_reads = 309597)
+    list(
+      input_reads = 309597,
+      output_reads = 309597,
+      q30_statistics = list(total = 1)
+    )
   )
   expect_equal(
     qc_raw$pool_qc_files$pool1$edgelist$input_reads,
