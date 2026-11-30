@@ -408,7 +408,7 @@ test_that("File reading works as expected", {
   expect_s4_class(seur_comb, "Seurat")
   expect_equal(dim(seur_comb), dim(seur_list[[1]]) * c(1, 2))
   expect_equal(
-    colnames(merge_data(rev(seur_list), sample_sheet)),
+    colnames(merge_data(rev(seur_list), sample_sheet, technology = "proxiome-v1")),
     colnames(seur_comb)
   )
 
