@@ -1,0 +1,21 @@
+name: Check versions
+
+on:
+  pull_request:
+  push:
+    branches: ["main", "dev"]
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  check-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check version strings
+        run: bash .github/scripts/check-versions.sh
