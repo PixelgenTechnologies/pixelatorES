@@ -1,9 +1,15 @@
 #' Find pixelator stage of file
 #'
-#' Determine which pixelator stage a file comes from
+#' The stage is taken from the file suffix (such as `.layout.pxl`) or, failing
+#' that, from the parent directory name. Stage names in `stages` are snake_case,
+#' but a suffix or directory name may use kebab-case instead, as nf-core/pixelator
+#' publishes it (for example `graph-collapse`). Hyphens are read as underscores,
+#' so both spellings resolve to the same stage. The returned name is always the
+#' snake_case name from `stages`.
 #'
 #' @param filepath A file path
-#' @param allow_unknown Whether to allow unknown stages (default: FALSE)
+#' @param allow_unknown Whether to allow unknown stages (default: FALSE). When
+#'   `TRUE`, an unmatched parent directory name is returned unchanged.
 #' @param stages A character vector of legal stage names, required. Inside a
 #'   build pass `es_data$stages$all`; elsewhere use
 #'   `get_es_workflow_stages(workflow)$all`.
@@ -28,10 +34,14 @@ find_stage <-
       dirname(filepath) %>%
       str_remove(".*/")
 
-    if (suffix %in% stages) {
-      return(suffix)
-    } else if (filedir %in% stages) {
-      return(filedir)
+    suffix_stage <- .match_stage_name(suffix, stages)
+    if (!is.na(suffix_stage)) {
+      return(suffix_stage)
+    }
+
+    dir_stage <- .match_stage_name(filedir, stages)
+    if (!is.na(dir_stage)) {
+      return(dir_stage)
     } else if (allow_unknown) {
       return(filedir)
     } else {
@@ -42,6 +52,29 @@ find_stage <-
       )
     }
   }
+
+#' Match a file suffix or directory name to a stage
+#'
+#' Reads hyphens as underscores, so kebab-case (`graph-collapse`) and snake_case
+#' (`graph_collapse`) both match the same stage. Only an exact match against
+#' `stages` counts.
+#'
+#' @param name A file suffix or directory name. May be `NA`.
+#' @param stages A character vector of legal stage names.
+#'
+#' @return The matching snake_case stage name from `stages`, or `NA_character_`
+#'   when none matches.
+#'
+#' @noRd
+.match_stage_name <- function(name, stages) {
+  snake <- str_replace_all(name, "-", "_")
+
+  if (!is.na(snake) && snake %in% stages) {
+    return(snake)
+  }
+
+  return(NA_character_)
+}
 
 #' One reported count, or `NA` when the report does not carry it
 #'
@@ -61,27 +94,37 @@ find_stage <-
 #' Total the reads across the `edgelist` reports belonging to one pool or sample
 #'
 #' A pool or sample sequenced more than once has one `edgelist` report per
-#' fastq. Downstream stages only read `input_reads` and `output_reads` from
-#' `edgelist`, so when multiple `edgelist` reports are combined for a single
-#' group, those counts are summed. When a single `edgelist` report is present,
-#' the full report is kept unchanged.
+#' fastq. When multiple `edgelist` reports are combined for a single group,
+#' `input_reads` and `output_reads` are summed, and `q30_statistics$total` is
+#' the mean Q30 fraction of the reports, weighted by `input_reads`. Let `r_i` be
+#' the `input_reads` of report `i` and `q_i` its `q30_statistics$total`. The
+#' combined value is `sum(r_i * q_i) / sum(r_i)` over the reports with
+#' `r_i > 0` and a present `q_i`. It is `NA` when the reads sum to 0, or when no
+#' report has both a positive `r_i` and a `q_i`. Other `q30_statistics` fields,
+#' such as the per-segment fractions, are dropped. When a single `edgelist`
+#' report is present, the full report is kept unchanged.
 #'
 #' @param reports A list of parsed `edgelist` reports for a single pool or
 #'   sample.
 #'
-#' @return A list of the summed `input_reads` and `output_reads` when `reports`
-#'   has multiple elements, or the single parsed report when it has one.
+#' @return A list of the summed `input_reads` and `output_reads`, and
+#'   `q30_statistics$total`, when `reports` has multiple elements, or the single
+#'   parsed report when it has one.
 #'
 #' @noRd
 .total_edgelist_reads <- function(reports) {
-  total <- function(field) {
-    counts <- vapply(
+  scalars <- function(field) {
+    return(vapply(
       reports,
       function(report) {
         return(.scalar_qc_count(report[[field]]))
       },
       numeric(1)
-    )
+    ))
+  }
+
+  total <- function(field) {
+    counts <- scalars(field)
 
     if (all(is.na(counts))) {
       return(NA_real_)
@@ -90,9 +133,25 @@ find_stage <-
     return(sum(counts, na.rm = TRUE))
   }
 
+  weights <- scalars("input_reads")
+  fractions <- vapply(
+    reports,
+    function(report) {
+      return(.scalar_qc_count(report[["q30_statistics"]][["total"]]))
+    },
+    numeric(1)
+  )
+  usable <- !is.na(weights) & weights > 0 & !is.na(fractions)
+
+  q30_total <- NA_real_
+  if (any(usable)) {
+    q30_total <- sum(weights[usable] * fractions[usable]) / sum(weights[usable])
+  }
+
   return(list(
     input_reads = total("input_reads"),
-    output_reads = total("output_reads")
+    output_reads = total("output_reads"),
+    q30_statistics = list(total = q30_total)
   ))
 }
 
