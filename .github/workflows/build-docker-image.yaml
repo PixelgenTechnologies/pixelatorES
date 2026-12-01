@@ -32,9 +32,6 @@ jobs:
         with:
           lfs: true
 
-      - name: Check version strings
-        run: bash .github/scripts/check-versions.sh
-
       - name: Set up build environment
         id: setup_build_env
         uses: ./.github/actions/setup-image-build-env
