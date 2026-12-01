@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] 2026-12-01
+
 ### Fixed
 
-- A pool or sample with several `edgelist` reports (multiple lanes or resequencing) now keeps `q30_statistics$total`, weighted by `input_reads`, instead of losing it.
-- Stage directories and file suffixes may use kebab-case, as nf-core/pixelator publishes them (such as `graph-collapse`). They resolve to the snake_case stage, so `% Nodes collapsed` is reported for raw pipeline output. Stage names in a workflow vocabulary must be snake_case.
+- Pools or samples with several `edgelist` reports (multiple lanes or resequencing) keep a read-weighted `q30_statistics$total` instead of losing it.
+- Stage directories and file suffixes may use kebab-case, as nf-core/pixelator publishes them (such as `graph-collapse`), so raw pipeline output is read correctly. Stage names in a workflow vocabulary must be snake_case.
 - PXL files are now discovered, loaded, and merged in samplesheet order instead of alphabetical filename order, fixing a sample alias–sample name mismatch in `print_pixelator_version()`.
 
 ## [0.18.0] 2026-11-20

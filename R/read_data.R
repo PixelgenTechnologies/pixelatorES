@@ -1,7 +1,5 @@
 #' Find pixelator stage of file
 #'
-#' Determine which pixelator stage a file comes from
-#'
 #' The stage is taken from the file suffix (such as `.layout.pxl`) or, failing
 #' that, from the parent directory name. Stage names in `stages` are snake_case,
 #' but a suffix or directory name may use kebab-case instead, as nf-core/pixelator
