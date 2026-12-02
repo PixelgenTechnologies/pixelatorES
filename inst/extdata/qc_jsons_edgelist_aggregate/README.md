@@ -21,3 +21,7 @@ shape. The run's `.parquet` outputs and the PXL files of the upstream stages are
 omitted for size; tests that need those create empty placeholders in a
 temporary directory. `pipeline_info/` and `logs/` are omitted because file
 discovery ignores both.
+
+The `node_degrees` section of each `analysis/*.report.json` was added by hand,
+since the stub run predates `pixelator analysis --compute-degree-distribution`.
+Its distributions are synthetic, scaled by sample number.

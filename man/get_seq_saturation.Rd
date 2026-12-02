@@ -26,13 +26,25 @@ reports per pool from the pool QC reports. An unhashed technology reports per sa
 \item{collapse_stage}{Name of the stage reporting molecule collapse counts (default is \code{"collapse"}).}
 
 \item{final_stage}{Optional name of the final stage reporting retained output reads
-(e.g. \code{"sample_calling"}). When supplied, \code{graph_reads} and pre-calculated
-\code{graph} summary counts are read from the QC reports for \code{final_stage} and
-\code{graph}, falling back to summing from \code{object} when absent.}
+(e.g. \code{"sample_calling"}). When supplied, \code{graph_reads}, used for
+\code{fraction_graph_reads}, is read from the QC reports for \code{final_stage},
+falling back to summing from \code{object} when absent. It does not affect the
+saturation values.}
 }
 \value{
 A tibble containing sequencing saturation metrics for each sample.
 }
 \description{
 This function calculates sequencing saturation metrics for each sample based on the provided quality control metrics.
+}
+\details{
+Graph edge and node saturation are always recomputed from the components in
+\code{object}, the final PXL data, so they describe the same graph as the other
+component metrics. Saturation values reported by the pixelator graph step
+describe its preliminary components and are not used.
+\itemize{
+\item Edge saturation is \code{100 * (1 - edges / reads)}.
+\item Node saturation is \code{100 * (1 - nodes / (2 * reads))}, since each read
+carries two UMIs and so can add up to two nodes.
+}
 }

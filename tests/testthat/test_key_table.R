@@ -95,8 +95,8 @@ for (data_type in data_types) {
               58.3821190704205,
               58.3821190704205
             ), graph_node_saturation = c(
-              74.9871084321687,
-              74.9871084321687
+              87.49355421608435,
+              87.49355421608435
             ), fraction_valid_reads = c(
               89.8207291560625,
               89.6196592535585
@@ -125,8 +125,8 @@ for (data_type in data_types) {
             57.010389828429,
             58.6749502738011
           ), graph_node_saturation = c(
-            73.7658446497872,
-            76.400559880166
+            86.8829223248936,
+            88.20027994008299
           ), fraction_valid_reads = c(
             87.1917497652532,
             87.1917497652532
@@ -721,7 +721,7 @@ for (data_type in data_types) {
             ), `Graph Nodes [M]` = c("0.23", "0.23"), `Graph Edges [M]` = c(
               "0.38",
               "0.38"
-            ), `Graph node saturation [%]` = c("74.99", "74.99"), `Graph edge saturation [%]` = c(
+            ), `Graph node saturation [%]` = c("87.49", "87.49"), `Graph edge saturation [%]` = c(
               "58.38",
               "58.38"
             ), `Valid reads saturation [%]` = c("35.4", "33.82"),
@@ -908,6 +908,39 @@ test_that("Parameterized QC extractors and graph_collapse key table work as expe
         percent_nodes = c(37.5, 12.5, 50, 50, 50)
       ),
       row.names = c(NA, -5L),
+      class = c("tbl_df", "tbl", "data.frame")
+    )
+  )
+
+  # A per-sample stage with the distributions in a section, as in the
+  # analysis report, is read per sample even for a hashed technology. A sample
+  # whose report has no distributions is left out.
+  qc_raw_analysis <- qc_raw_pool
+  qc_raw_analysis$qc_files <- list(
+    S1 = list(analysis = list(node_degrees = list(
+      umi1_degree_distribution = list(`1` = 3, `2` = 1),
+      umi2_degree_distribution = list(`2` = 2)
+    ))),
+    S2 = list(analysis = list(k_cores = list(median_average_k_core = 2)))
+  )
+  deg_analysis <- get_degree_distribution(
+    qc_raw_analysis,
+    technology = "proxiome-v2",
+    stage = "analysis",
+    section = "node_degrees",
+    per_sample = TRUE
+  )
+  expect_equal(
+    deg_analysis,
+    structure(
+      list(
+        sample_alias = c("S1", "S1", "S1"),
+        umi_type = c("umi1", "umi1", "umi2"),
+        degree = c(1L, 2L, 2L),
+        n = c(3, 1, 2),
+        percent_nodes = c(50, 50 / 3, 100 / 3)
+      ),
+      row.names = c(NA, -3L),
       class = c("tbl_df", "tbl", "data.frame")
     )
   )

@@ -10,7 +10,10 @@ test_that("edgelist_aggregate workflow registration and stage vocabulary work as
         "sample_calling", "analysis", "post_analysis", "layout"
       ),
       pool = c("edgelist", "aggregate", "graph", "graph_collapse", "denoise"),
-      pxl_preference = c("graph", "analysis", "post_analysis", "layout")
+      pxl_preference = c(
+        "graph", "graph_collapse", "denoise", "sample_calling",
+        "analysis", "post_analysis", "layout"
+      )
     )
   )
 
@@ -136,12 +139,12 @@ test_that("edgelist_aggregate QC extractors, key table, and reads per stage work
         total_reads = c(309597, 155203),
         deduped_valid_reads = c(44400, 22200),
         valid_reads = c(309597, 155203),
-        graph_edges = c(43880, 21476),
-        graph_proteins = c(24000, 12000),
+        graph_edges = c(66575L, 84144L),
+        graph_proteins = c(40627L, 48052L),
         graph_reads = c(282745, 83934),
         valid_reads_saturation = c(85.658775763331, 85.6961527805519),
-        graph_edge_saturation = c(85.6589121951538, 85.7027780921504),
-        graph_node_saturation = c(92.1561962781151, 92.0112375258803),
+        graph_edge_saturation = c(57.010389828429, 58.674950273801),
+        graph_node_saturation = c(86.8829223248936, 88.200279940083),
         fraction_valid_reads = c(100, 100),
         fraction_graph_reads = c(91.326789342274, 54.0801402034754)
       ),
@@ -187,11 +190,11 @@ test_that("edgelist_aggregate QC extractors, key table, and reads per stage work
     head(deg_dist, 4),
     structure(
       list(
-        pool = structure(c(1L, 1L, 1L, 1L), levels = c("pool1", "pool2"), class = "factor"),
-        umi_type = c("umi1", "umi1", "umi1", "umi1"),
-        degree = c(1L, 4L, 5L, 6L),
-        n = c(2000L, 7868L, 1882L, 233L),
-        percent_nodes = c(8.33333333333333, 32.7833333333333, 7.84166666666667, 0.970833333333333)
+        sample_alias = structure(c(1L, 1L, 1L, 1L), levels = c("S1", "S2", "S3", "S4"), class = "factor"),
+        umi_type = c("umi1", "umi1", "umi1", "umi2"),
+        degree = c(1L, 2L, 3L, 1L),
+        n = c(50L, 30L, 20L, 40L),
+        percent_nodes = c(27.027027027027, 16.2162162162162, 10.8108108108108, 21.6216216216216)
       ),
       row.names = c(NA, -4L),
       class = c("tbl_df", "tbl", "data.frame")
