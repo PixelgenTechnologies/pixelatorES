@@ -20,6 +20,11 @@
 
 #' Extract formatted degree-distribution statistics for edgelist_aggregate
 #'
+#' Reads the per-sample `node_degrees` section of the analysis report, which
+#' describes the final components. The aggregate report also has degree
+#' distributions, but those describe the edgelist before graph building and any
+#' later graph changes, so they are not used here.
+#'
 #' @param object An `es_data` object.
 #'
 #' @return A formatted degree-distribution table.
@@ -29,7 +34,9 @@
   metric <- get_degree_distribution(
     object$qc_raw,
     technology = object$params$technology,
-    stage = "aggregate"
+    stage = "analysis",
+    section = "node_degrees",
+    per_sample = TRUE
   )
 
   return(.format_qc_metric(metric, object$samplesheet))
@@ -39,9 +46,9 @@
 #'
 #' Nested named list of functions. Top-level names map to `es_data` slots;
 #' nested names under `qc` map to `es_data$qc$...`. The generic extractors
-#' live in [es_data.R](R/es_data.R); the two that read `edgelist` and
-#' `aggregate` call the parameterised `get_*()` functions with those stage
-#' names.
+#' live in [es_data.R](R/es_data.R); the sequencing-saturation and
+#' degree-distribution extractors call the parameterised `get_*()` functions
+#' with this workflow's stage names.
 #'
 #' @return A nested named list of functions.
 #'
@@ -128,6 +135,11 @@
 #' `denoise` is pool-level here because it runs before `sample_calling`, whereas
 #' in `amplicon_demux` it runs after and is therefore per-sample.
 #'
+#' `pxl_preference` follows the pipeline order, so the last stage that wrote a
+#' PXL file for a sample is used. Every optional step (`graph_collapse`,
+#' `denoise`, `sample_calling`, `analysis`) is listed, so a skipped step never
+#' leaves an earlier graph in its place.
+#'
 #' @return A stage vocabulary list.
 #'
 #' @noRd
@@ -143,6 +155,9 @@
       "edgelist", "aggregate",
       "graph", "graph_collapse", "denoise"
     ),
-    pxl_preference = c("graph", "analysis", "post_analysis", "layout")
+    pxl_preference = c(
+      "graph", "graph_collapse", "denoise", "sample_calling",
+      "analysis", "post_analysis", "layout"
+    )
   ))
 }

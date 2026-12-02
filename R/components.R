@@ -856,7 +856,8 @@ component_sequencing_saturation_curve <-
           db,
           fracs = sample_frac,
           components = sampled_comps,
-          node_reads_multiplier = 1,
+          # Each read carries two UMIs, so it can add up to two nodes.
+          node_reads_multiplier = 2L,
           verbose = FALSE
         )
       }) %>%
@@ -887,9 +888,6 @@ component_sequencing_saturation_curve <-
         seqsat_curve_data,
         sample_levels
       ) %>%
-      mutate(saturation = ifelse(
-        saturation < 0, NA_real_, saturation
-      )) %>%
       mutate(saturation = saturation * 100)
 
     seqsat_curve_data_mean <-
@@ -3031,7 +3029,7 @@ component_sequencing_saturation <-
         caption = expression(~ italic("Saturation" == 1 -
           frac(
             "# Graph proteins",
-            "# Graph reads"
+            2 %*% "# Graph reads"
           )))
       )
 
