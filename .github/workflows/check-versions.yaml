@@ -1,0 +1,34 @@
+name: Check versions
+
+on:
+  pull_request:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  check-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check version strings
+        run: |
+          DESC_VER=$(grep -Po '^Version:\s*\K\S+' DESCRIPTION | head -n1 || true)
+          QMD_VER=$(grep -Po '^subtitle:\s*"v\K[^"]+' inst/quarto/pixelatorES.qmd | head -n1 || true)
+          CHANGELOG_VER=$(grep -Po '^## \[\K[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | head -n1 || true)
+
+          echo "DESCRIPTION: $DESC_VER"
+          echo "pixelatorES.qmd: $QMD_VER"
+          echo "CHANGELOG.md: $CHANGELOG_VER"
+
+          if [[ -z "$DESC_VER" || "$DESC_VER" != "$QMD_VER" || "$DESC_VER" != "$CHANGELOG_VER" ]]; then
+            echo "Version mismatch detected."
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "${GITHUB_REF_NAME:-}" != "v$DESC_VER" ]]; then
+            echo "Git tag (${GITHUB_REF_NAME:-}) does not match version (v$DESC_VER)."
+            exit 1
+          fi
