@@ -799,7 +799,9 @@ component_sequencing_reads_per_cell <-
 #' Create the component sequencing saturation curve
 #'
 #' This function creates a component that visualizes the sequencing saturation
-#' curve for each sample.
+#' curve for each sample. Node saturation is computed with
+#' `node_reads_multiplier = 2L` in [pixelatorR::approximate_saturation_curve()],
+#' accounting for up to two protein nodes contributed per sequencing read.
 #'
 #' @param es_data An `es_data` object containing processed PXL data, discovered
 #'   data files, the effective samplesheet, and sample aliases.
@@ -856,7 +858,7 @@ component_sequencing_saturation_curve <-
           db,
           fracs = sample_frac,
           components = sampled_comps,
-          node_reads_multiplier = 1,
+          node_reads_multiplier = 2L,
           verbose = FALSE
         )
       }) %>%
@@ -3031,7 +3033,7 @@ component_sequencing_saturation <-
         caption = expression(~ italic("Saturation" == 1 -
           frac(
             "# Graph proteins",
-            "# Graph reads"
+            2 %*% "# Graph reads"
           )))
       )
 

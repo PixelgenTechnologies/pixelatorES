@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking: graph node saturation now counts two potential protein nodes per read (`1 - nodes / (2 * reads)`), updating `get_seq_saturation()`, `component_sequencing_saturation()`, and `component_sequencing_saturation_curve()`.
+
 ## [0.18.1] 2026-12-01
 
 ### Fixed

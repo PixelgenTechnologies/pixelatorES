@@ -18,5 +18,7 @@ each sample.
 }
 \description{
 This function creates a component that visualizes the sequencing saturation
-curve for each sample.
+curve for each sample. Node saturation is computed with
+\code{node_reads_multiplier = 2L} in \code{\link[pixelatorR:approximate_saturation_curve]{pixelatorR::approximate_saturation_curve()}},
+accounting for up to two protein nodes contributed per sequencing read.
 }

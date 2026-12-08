@@ -186,7 +186,54 @@ for (data_type in data_types) {
         ggplot2::ggplot_build(plot)
       )
     }
+    expect_equal(
+      component$plots[[5]]$labels$caption,
+      expression(~ italic("Saturation" == 1 -
+        frac(
+          "# Graph proteins",
+          2 %*% "# Graph reads"
+        )))
+    )
     expect_s3_class(component$table, "datatables")
+    expect_equal(
+      component$table$x$data,
+      switch(data_type,
+        default = structure(
+          list(
+            `Sample ID` = structure(1:2, levels = c("S1", "S2"), class = "factor"),
+            `Protein molecules [M]` = c(0.231, 0.231),
+            `Total reads [M]` = c(400.746, 210.604),
+            `Valid reads [M]` = c(359.953, 188.742),
+            `Deduped valid reads [M]` = c(232.531, 124.915),
+            `Total edges [M]` = c(0.384, 0.384),
+            `Fraction valid reads [%]` = c(89.821, 89.62),
+            `Fraction graph reads [%]` = c(0.23, 0.438),
+            `Valid reads saturation [%]` = c(35.4, 33.817),
+            `Graph edge saturation [%]` = c(58.382, 58.382),
+            `Graph node saturation [%]` = c(87.494, 87.494)
+          ),
+          row.names = c(NA, -2L),
+          class = "data.frame"
+        ),
+        hashing = structure(
+          list(
+            `Sample ID` = structure(1:2, levels = c("pool1", "pool2"), class = "factor"),
+            `Protein molecules [M]` = c(0.041, 0.048),
+            `Total reads [M]` = c(2.241, 2.241),
+            `Valid reads [M]` = c(1.954, 1.954),
+            `Deduped valid reads [M]` = c(1.159, 1.159),
+            `Total edges [M]` = c(0.067, 0.084),
+            `Fraction valid reads [%]` = c(87.192, 87.192),
+            `Fraction graph reads [%]` = c(6.911, 9.087),
+            `Valid reads saturation [%]` = c(40.671, 40.671),
+            `Graph edge saturation [%]` = c(57.01, 58.675),
+            `Graph node saturation [%]` = c(86.883, 88.2)
+          ),
+          row.names = c(NA, -2L),
+          class = "data.frame"
+        )
+      )
+    )
 
     # component_sequencing_reads_per_cell
     expect_no_error(component <- component_sequencing_reads_per_cell(es_data))
@@ -209,7 +256,38 @@ for (data_type in data_types) {
 
     # component_sequencing_saturation_curve
     expect_no_error(
-      component <- suppressWarnings(component_sequencing_saturation_curve(es_data))
+      component <- component_sequencing_saturation_curve(es_data)
+    )
+    for (plot in component) {
+      expect_s3_class(plot, "ggplot")
+      expect_no_error(ggplot2::ggplot_build(plot))
+    }
+    expect_equal(
+      tail(dplyr::filter(component$S1$data, sample_alias == "S1"), 4),
+      switch(data_type,
+        default = structure(
+          list(
+            sample_alias = structure(c(1L, 1L, 1L, 1L), levels = c("S1", "S2"), class = "factor"),
+            type = c("Node", "Node", "Node", "Node"),
+            reads_per_component = c(26923.2833333333, 30769.4666666667, 34615.65, 38461.8333333333),
+            saturation_mean = c(82.4225678909793, 84.3165727850712, 85.8403297411821, 87.0924194849282),
+            saturation_se = c(0.444314971103433, 0.403817641572569, 0.369759979502243, 0.340845598230685)
+          ),
+          row.names = c(NA, -4L),
+          class = c("tbl_df", "tbl", "data.frame")
+        ),
+        hashing = structure(
+          list(
+            sample_alias = structure(c(1L, 1L, 1L, 1L), levels = c("S1", "S2", "S11", "S12"), class = "factor"),
+            type = c("Node", "Node", "Node", "Node"),
+            reads_per_component = c(27494.25, 31422, 35349.75, 39277.5),
+            saturation_mean = c(82.4174278930614, 84.3119752643637, 85.8367740532854, 87.0893704028921),
+            saturation_se = c(0.0518296189143612, 0.0456768305216215, 0.040474844855332, 0.0362243665598072)
+          ),
+          row.names = c(NA, -4L),
+          class = c("tbl_df", "tbl", "data.frame")
+        )
+      )
     )
 
     # component_denoising

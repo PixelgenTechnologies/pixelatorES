@@ -36,3 +36,15 @@ A tibble containing sequencing saturation metrics for each sample.
 \description{
 This function calculates sequencing saturation metrics for each sample based on the provided quality control metrics.
 }
+\details{
+When calculated from component counts, graph edge saturation and graph node
+saturation are defined as:
+\deqn{S_{\text{edge}} = 100 \times \left(1 - \frac{E}{R}\right)}
+\deqn{S_{\text{node}} = 100 \times \left(1 - \frac{N}{2R}\right)}
+where \eqn{S_{\text{edge}}} is the graph edge saturation (in percent),
+\eqn{S_{\text{node}}} is the graph node saturation (in percent), \eqn{E} is
+the number of unique graph edges (\code{graph_edges}), \eqn{N} is the number of
+unique graph nodes/proteins (\code{graph_proteins}), and \eqn{R} is the number of
+graph reads (\code{graph_reads}). Each read connects two UMIs and can therefore
+contribute up to two nodes, so node saturation scales \code{graph_reads} by 2.
+}

@@ -54,6 +54,18 @@ get_top_markers <-
 #'
 #' This function calculates sequencing saturation metrics for each sample based on the provided quality control metrics.
 #'
+#' @details
+#' When calculated from component counts, graph edge saturation and graph node
+#' saturation are defined as:
+#' \deqn{S_{\text{edge}} = 100 \times \left(1 - \frac{E}{R}\right)}
+#' \deqn{S_{\text{node}} = 100 \times \left(1 - \frac{N}{2R}\right)}
+#' where \eqn{S_{\text{edge}}} is the graph edge saturation (in percent),
+#' \eqn{S_{\text{node}}} is the graph node saturation (in percent), \eqn{E} is
+#' the number of unique graph edges (`graph_edges`), \eqn{N} is the number of
+#' unique graph nodes/proteins (`graph_proteins`), and \eqn{R} is the number of
+#' graph reads (`graph_reads`). Each read connects two UMIs and can therefore
+#' contribute up to two nodes, so node saturation scales `graph_reads` by 2.
+#'
 #' @param object A Seurat object.
 #' @param sample_qc_metrics A list containing quality control metrics for each sample.
 #' @param technology A technology name, required. See [validate_es_technology()]. A hashed technology
@@ -181,7 +193,7 @@ get_seq_saturation <-
         graph_node_saturation = ifelse(
           use_reported_summary & !is.na(reported_node_saturation),
           100 * reported_node_saturation,
-          sequencing_saturation(graph_proteins, graph_reads)
+          sequencing_saturation(graph_proteins, 2 * graph_reads)
         ),
         fraction_valid_reads = 100 * valid_reads / total_reads,
         fraction_graph_reads = 100 * graph_reads / total_reads

@@ -95,8 +95,8 @@ for (data_type in data_types) {
               58.3821190704205,
               58.3821190704205
             ), graph_node_saturation = c(
-              74.9871084321687,
-              74.9871084321687
+              87.4935542160843,
+              87.4935542160843
             ), fraction_valid_reads = c(
               89.8207291560625,
               89.6196592535585
@@ -125,8 +125,8 @@ for (data_type in data_types) {
             57.010389828429,
             58.6749502738011
           ), graph_node_saturation = c(
-            73.7658446497872,
-            76.400559880166
+            86.8829223248936,
+            88.200279940083
           ), fraction_valid_reads = c(
             87.1917497652532,
             87.1917497652532
@@ -721,7 +721,7 @@ for (data_type in data_types) {
             ), `Graph Nodes [M]` = c("0.23", "0.23"), `Graph Edges [M]` = c(
               "0.38",
               "0.38"
-            ), `Graph node saturation [%]` = c("74.99", "74.99"), `Graph edge saturation [%]` = c(
+            ), `Graph node saturation [%]` = c("87.49", "87.49"), `Graph edge saturation [%]` = c(
               "58.38",
               "58.38"
             ), `Valid reads saturation [%]` = c("35.4", "33.82"),
