@@ -55,16 +55,19 @@ get_top_markers <-
 #' This function calculates sequencing saturation metrics for each sample based on the provided quality control metrics.
 #'
 #' @details
-#' When calculated from component counts, graph edge saturation and graph node
-#' saturation are defined as:
+#' Graph edge saturation and graph node saturation are defined as:
 #' \deqn{S_{\text{edge}} = 100 \times \left(1 - \frac{E}{R}\right)}
 #' \deqn{S_{\text{node}} = 100 \times \left(1 - \frac{N}{2R}\right)}
 #' where \eqn{S_{\text{edge}}} is the graph edge saturation (in percent),
 #' \eqn{S_{\text{node}}} is the graph node saturation (in percent), \eqn{E} is
-#' the number of unique graph edges (`graph_edges`), \eqn{N} is the number of
-#' unique graph nodes/proteins (`graph_proteins`), and \eqn{R} is the number of
-#' graph reads (`graph_reads`). Each read connects two UMIs and can therefore
-#' contribute up to two nodes, so node saturation scales `graph_reads` by 2.
+#' the number of unique graph edges, \eqn{N} is the number of unique graph
+#' nodes/proteins, and \eqn{R} is the number of supporting graph reads. Each
+#' read connects two UMIs and can therefore contribute up to two nodes, so node
+#' saturation scales \eqn{R} by 2. When `final_stage` is supplied and `graph`
+#' stage counts are available, node saturation is computed from
+#' `node_count_post_recovery` and `reads_output` in the `graph` report rather
+#' than reading pre-computed `node_saturation`, ensuring consistent use of the
+#' `2R` denominator across pipeline versions.
 #'
 #' @param object A Seurat object.
 #' @param sample_qc_metrics A list containing quality control metrics for each sample.
@@ -107,6 +110,18 @@ get_seq_saturation <-
       return(count)
     }
 
+    .read_reported_node_saturation <- function(sample_qc_data) {
+      node_count <- .scalar_qc_count(sample_qc_data$graph$node_count_post_recovery)
+      graph_reads_output <- .scalar_qc_count(sample_qc_data$graph$reads_output)
+      if (is.na(node_count) || is.na(graph_reads_output)) {
+        return(NA_real_)
+      }
+      if (graph_reads_output == 0) {
+        return(0)
+      }
+      return(sequencing_saturation(node_count, 2 * graph_reads_output))
+    }
+
     if (is_hashed_technology(technology)) {
       group_col <- "pool"
 
@@ -121,7 +136,7 @@ get_seq_saturation <-
             reported_graph_proteins = .scalar_qc_count(sample_qc_data$graph$node_count_post_recovery),
             reported_graph_reads = .read_final_stage_reads(sample_qc_data),
             reported_edge_saturation = .scalar_qc_count(sample_qc_data$graph$edge_saturation),
-            reported_node_saturation = .scalar_qc_count(sample_qc_data$graph$node_saturation)
+            reported_node_saturation = .read_reported_node_saturation(sample_qc_data)
           ))
         })
     } else {
@@ -138,7 +153,7 @@ get_seq_saturation <-
             reported_graph_proteins = .scalar_qc_count(sample_qc_data$graph$node_count_post_recovery),
             reported_graph_reads = .read_final_stage_reads(sample_qc_data),
             reported_edge_saturation = .scalar_qc_count(sample_qc_data$graph$edge_saturation),
-            reported_node_saturation = .scalar_qc_count(sample_qc_data$graph$node_saturation)
+            reported_node_saturation = .read_reported_node_saturation(sample_qc_data)
           )
           q30_val <- sample_qc_data[[read_stage]]$q30_statistics$total
           if (!is.null(q30_val)) {
@@ -192,7 +207,7 @@ get_seq_saturation <-
         ),
         graph_node_saturation = ifelse(
           use_reported_summary & !is.na(reported_node_saturation),
-          100 * reported_node_saturation,
+          reported_node_saturation,
           sequencing_saturation(graph_proteins, 2 * graph_reads)
         ),
         fraction_valid_reads = 100 * valid_reads / total_reads,

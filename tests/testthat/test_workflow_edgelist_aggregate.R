@@ -141,7 +141,7 @@ test_that("edgelist_aggregate QC extractors, key table, and reads per stage work
         graph_reads = c(282745, 83934),
         valid_reads_saturation = c(85.658775763331, 85.6961527805519),
         graph_edge_saturation = c(85.6589121951538, 85.7027780921504),
-        graph_node_saturation = c(92.1561962781151, 92.0112375258803),
+        graph_node_saturation = c(96.0780981390576, 96.0056187629401),
         fraction_valid_reads = c(100, 100),
         fraction_graph_reads = c(91.326789342274, 54.0801402034754)
       ),
