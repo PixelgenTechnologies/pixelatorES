@@ -4,7 +4,13 @@
 \alias{get_degree_distribution}
 \title{Get degree distribution data}
 \usage{
-get_degree_distribution(sample_qc_metrics, technology, stage = "collapse")
+get_degree_distribution(
+  sample_qc_metrics,
+  technology,
+  stage = "collapse",
+  section = NULL,
+  per_sample = FALSE
+)
 }
 \arguments{
 \item{sample_qc_metrics}{A list containing quality control metrics for each sample.}
@@ -12,9 +18,19 @@ get_degree_distribution(sample_qc_metrics, technology, stage = "collapse")
 \item{technology}{A technology name, required. See \code{\link[=validate_es_technology]{validate_es_technology()}}.}
 
 \item{stage}{Name of the stage reporting UMI degree distributions (default is \code{"collapse"}).}
+
+\item{section}{Optional name of the section of the \code{stage} report that holds
+\code{umi1_degree_distribution} and \code{umi2_degree_distribution}, such as
+\code{"node_degrees"} in the pixelator analysis report. \code{NULL} (the default)
+reads them from the top level of the report.}
+
+\item{per_sample}{If \code{TRUE}, read the per-sample QC reports even for a hashed
+technology. Use it for stages that report per sample, such as \code{"analysis"}.
+If \code{FALSE} (the default), a hashed technology reads the pool QC reports.}
 }
 \value{
-A tibble containing the degree distribution data for each sample.
+A tibble containing the degree distribution data for each sample or
+pool. Samples whose report has no degree distribution are left out.
 }
 \description{
 This function retrieves degree distribution data from the sample quality control metrics.

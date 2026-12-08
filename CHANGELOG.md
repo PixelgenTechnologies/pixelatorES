@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Graph edge and node saturation are always recomputed from the final PXL data.
+- Breaking: graph node saturation is now `1 − nodes / (2 × reads)`, since each read carries two UMIs and so can add up to two nodes.
+- The `edgelist_aggregate` workflow reads node degree distributions from the `node_degrees` section of the per-sample analysis report.
+
+### Fixed
+
+- The `edgelist_aggregate` workflow picks the PXL file of the last pipeline step that ran. Before, a run without the analysis step used the `graph` PXL file even when `graph_collapse`, `denoise` or `sample_calling` had changed the graph since, and a hashed run found no PXL file at all.
+
 ## [0.18.1] 2026-12-01
 
 ### Fixed

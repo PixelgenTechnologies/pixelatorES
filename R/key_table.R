@@ -54,6 +54,15 @@ get_top_markers <-
 #'
 #' This function calculates sequencing saturation metrics for each sample based on the provided quality control metrics.
 #'
+#' Graph edge and node saturation are always recomputed from the components in
+#' `object`, the final PXL data, so they describe the same graph as the other
+#' component metrics. Saturation values reported by the pixelator graph step
+#' describe its preliminary components and are not used.
+#'
+#' - Edge saturation is `100 * (1 - edges / reads)`.
+#' - Node saturation is `100 * (1 - nodes / (2 * reads))`, since each read
+#'   carries two UMIs and so can add up to two nodes.
+#'
 #' @param object A Seurat object.
 #' @param sample_qc_metrics A list containing quality control metrics for each sample.
 #' @param technology A technology name, required. See [validate_es_technology()]. A hashed technology
@@ -61,9 +70,10 @@ get_top_markers <-
 #' @param read_stage Name of the stage reporting raw input reads (default is `"amplicon"`).
 #' @param collapse_stage Name of the stage reporting molecule collapse counts (default is `"collapse"`).
 #' @param final_stage Optional name of the final stage reporting retained output reads
-#'   (e.g. `"sample_calling"`). When supplied, `graph_reads` and pre-calculated
-#'   `graph` summary counts are read from the QC reports for `final_stage` and
-#'   `graph`, falling back to summing from `object` when absent.
+#'   (e.g. `"sample_calling"`). When supplied, `graph_reads`, used for
+#'   `fraction_graph_reads`, is read from the QC reports for `final_stage`,
+#'   falling back to summing from `object` when absent. It does not affect the
+#'   saturation values.
 #'
 #' @return A tibble containing sequencing saturation metrics for each sample.
 #'
@@ -105,11 +115,7 @@ get_seq_saturation <-
             total_reads = .scalar_qc_count(sample_qc_data[[read_stage]]$input_reads),
             deduped_valid_reads = .scalar_qc_count(sample_qc_data[[collapse_stage]]$output_molecules),
             valid_reads = .scalar_qc_count(sample_qc_data[[collapse_stage]]$input_reads),
-            reported_graph_edges = .scalar_qc_count(sample_qc_data$graph$edge_count_post_recovery),
-            reported_graph_proteins = .scalar_qc_count(sample_qc_data$graph$node_count_post_recovery),
-            reported_graph_reads = .read_final_stage_reads(sample_qc_data),
-            reported_edge_saturation = .scalar_qc_count(sample_qc_data$graph$edge_saturation),
-            reported_node_saturation = .scalar_qc_count(sample_qc_data$graph$node_saturation)
+            reported_graph_reads = .read_final_stage_reads(sample_qc_data)
           ))
         })
     } else {
@@ -122,11 +128,7 @@ get_seq_saturation <-
             total_reads = .scalar_qc_count(sample_qc_data[[read_stage]]$input_reads),
             deduped_valid_reads = .scalar_qc_count(sample_qc_data[[collapse_stage]]$output_molecules),
             valid_reads = .scalar_qc_count(sample_qc_data[[collapse_stage]]$input_reads),
-            reported_graph_edges = .scalar_qc_count(sample_qc_data$graph$edge_count_post_recovery),
-            reported_graph_proteins = .scalar_qc_count(sample_qc_data$graph$node_count_post_recovery),
-            reported_graph_reads = .read_final_stage_reads(sample_qc_data),
-            reported_edge_saturation = .scalar_qc_count(sample_qc_data$graph$edge_saturation),
-            reported_node_saturation = .scalar_qc_count(sample_qc_data$graph$node_saturation)
+            reported_graph_reads = .read_final_stage_reads(sample_qc_data)
           )
           q30_val <- sample_qc_data[[read_stage]]$q30_statistics$total
           if (!is.null(q30_val)) {
@@ -149,23 +151,15 @@ get_seq_saturation <-
       )
     fetched_df <- inner_join(fetched_df, summarised_object_counts, by = group_col)
 
-    use_reported_summary <- !is.null(final_stage)
+    use_reported_reads <- !is.null(final_stage)
 
     result <-
       fetched_df %>%
       mutate(
-        graph_edges = ifelse(
-          use_reported_summary & !is.na(reported_graph_edges),
-          reported_graph_edges,
-          pxl_graph_edges
-        ),
-        graph_proteins = ifelse(
-          use_reported_summary & !is.na(reported_graph_proteins),
-          reported_graph_proteins,
-          pxl_graph_proteins
-        ),
+        graph_edges = pxl_graph_edges,
+        graph_proteins = pxl_graph_proteins,
         graph_reads = ifelse(
-          use_reported_summary & !is.na(reported_graph_reads),
+          use_reported_reads & !is.na(reported_graph_reads),
           reported_graph_reads,
           pxl_graph_reads
         ),
@@ -173,25 +167,20 @@ get_seq_saturation <-
           deduped_valid_reads,
           valid_reads
         ),
-        graph_edge_saturation = ifelse(
-          use_reported_summary & !is.na(reported_edge_saturation),
-          100 * reported_edge_saturation,
-          sequencing_saturation(graph_edges, graph_reads)
+        graph_edge_saturation = sequencing_saturation(
+          pxl_graph_edges,
+          pxl_graph_reads
         ),
-        graph_node_saturation = ifelse(
-          use_reported_summary & !is.na(reported_node_saturation),
-          100 * reported_node_saturation,
-          sequencing_saturation(graph_proteins, graph_reads)
+        # Each read carries two UMIs, so it can add up to two nodes.
+        graph_node_saturation = sequencing_saturation(
+          pxl_graph_proteins,
+          2 * pxl_graph_reads
         ),
         fraction_valid_reads = 100 * valid_reads / total_reads,
         fraction_graph_reads = 100 * graph_reads / total_reads
       ) %>%
       select(
-        -reported_graph_edges,
-        -reported_graph_proteins,
         -reported_graph_reads,
-        -reported_edge_saturation,
-        -reported_node_saturation,
         -pxl_graph_edges,
         -pxl_graph_proteins,
         -pxl_graph_reads
@@ -466,28 +455,58 @@ get_coreness_data <-
 #' @param sample_qc_metrics A list containing quality control metrics for each sample.
 #' @param technology A technology name, required. See [validate_es_technology()].
 #' @param stage Name of the stage reporting UMI degree distributions (default is `"collapse"`).
+#' @param section Optional name of the section of the `stage` report that holds
+#'   `umi1_degree_distribution` and `umi2_degree_distribution`, such as
+#'   `"node_degrees"` in the pixelator analysis report. `NULL` (the default)
+#'   reads them from the top level of the report.
+#' @param per_sample If `TRUE`, read the per-sample QC reports even for a hashed
+#'   technology. Use it for stages that report per sample, such as `"analysis"`.
+#'   If `FALSE` (the default), a hashed technology reads the pool QC reports.
 #'
-#' @return A tibble containing the degree distribution data for each sample.
+#' @return A tibble containing the degree distribution data for each sample or
+#'   pool. Samples whose report has no degree distribution are left out.
 #'
 #' @export
 #'
 get_degree_distribution <-
-  function(sample_qc_metrics, technology, stage = "collapse") {
+  function(
+    sample_qc_metrics,
+    technology,
+    stage = "collapse",
+    section = NULL,
+    per_sample = FALSE
+  ) {
     pixelatorR:::assert_class(sample_qc_metrics, "list")
     pixelatorR:::assert_single_value(stage, type = "string")
+    pixelatorR:::assert_single_value(section, type = "string", allow_null = TRUE)
+    pixelatorR:::assert_single_value(per_sample, type = "bool")
 
-    qc_groups <- .select_qc_groups(sample_qc_metrics, technology)
-    group_col <- qc_groups$id_column
-    qc_data <- qc_groups$qc_data
+    if (per_sample) {
+      group_col <- "sample_alias"
+      qc_data <- sample_qc_metrics$qc_files
+    } else {
+      qc_groups <- .select_qc_groups(sample_qc_metrics, technology)
+      group_col <- qc_groups$id_column
+      qc_data <- qc_groups$qc_data
+    }
 
     result <-
       qc_data %>%
       lapply(function(sample_qc_data) {
+        degree_report <- sample_qc_data[[stage]]
+        if (!is.null(section)) {
+          degree_report <- degree_report[[section]]
+        }
+        distributions <- list(
+          umi1 = degree_report$umi1_degree_distribution,
+          umi2 = degree_report$umi2_degree_distribution
+        ) %>%
+          compact()
+        if (length(distributions) == 0) {
+          return(NULL)
+        }
         return(
-          list(
-            umi1 = sample_qc_data[[stage]]$umi1_degree_distribution,
-            umi2 = sample_qc_data[[stage]]$umi2_degree_distribution
-          ) %>%
+          distributions %>%
             map(
               . %>%
                 unlist() %>%
@@ -496,6 +515,22 @@ get_degree_distribution <-
             bind_rows(.id = "umi_type")
         )
       }) %>%
+      compact()
+
+    if (length(result) == 0) {
+      return(
+        tibble(
+          !!group_col := character(),
+          umi_type = character(),
+          degree = integer(),
+          n = numeric(),
+          percent_nodes = numeric()
+        )
+      )
+    }
+
+    result <-
+      result %>%
       bind_rows(.id = group_col) %>%
       group_by(!!sym(group_col)) %>%
       mutate(
