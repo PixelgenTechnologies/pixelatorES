@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Docker images are published for both `linux/amd64` and `linux/arm64`, so the Experiment Summary container can run natively on Apple Silicon.
+
 ### Changed
 
 - Graph edge and node saturation are always recomputed from the final PXL data.

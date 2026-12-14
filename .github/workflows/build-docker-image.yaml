@@ -22,10 +22,25 @@ concurrency:
   group: build-docker-image-${{ github.sha }}
   cancel-in-progress: false
 
+env:
+  GHCR_IMAGE: ghcr.io/pixelgentechnologies/pixelatores
+  ECR_IMAGE: 890888997283.dkr.ecr.eu-north-1.amazonaws.com/experiment-summary
+  QUAY_IMAGE: quay.io/pixelgen-technologies/pixelatores
+
 jobs:
-  build-and-push-container:
-    name: Build Docker Image & Run CI Tests
-    runs-on: ubuntu-latest
+  build:
+    name: "Build (${{ matrix.platform }})"
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            platform: linux/amd64
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            arch: arm64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,20 +48,20 @@ jobs:
           lfs: true
 
       - name: Set up build environment
-        id: setup_build_env
         uses: ./.github/actions/setup-image-build-env
         with:
           quay-username: ${{ secrets.QUAY_IO_USERNAME }}
           quay-password: ${{ secrets.QUAY_IO_PASSWORD }}
+          setup-qemu: "false"
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: |
-            ghcr.io/pixelgentechnologies/pixelatores
-            890888997283.dkr.ecr.eu-north-1.amazonaws.com/experiment-summary
-            quay.io/pixelgen-technologies/pixelatores
+            ${{ env.GHCR_IMAGE }}
+            ${{ env.ECR_IMAGE }}
+            ${{ env.QUAY_IMAGE }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -54,63 +69,40 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
 
-      # Build base image
       - name: Build base Docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           target: build
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           load: true
           push: false
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: pixelatores:smoke-${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,ignore-error=true,scope=${{ matrix.arch }}
 
-      # Extract single sha tag for local use
-      - name: Select SHA tag
-        id: picksha
-        run: |
-          # get the first tag containing "sha" from metadata
-          echo "sha_image=$(echo '${{ steps.meta.outputs.tags }}' | tr ' ' '\n' | grep 'sha-' | head -n1)" >> $GITHUB_OUTPUT
-
-      # Test the base image
       - name: Smoke-test base image
         run: |
-          docker run --rm ${{ steps.picksha.outputs.sha_image }} echo "Base image OK"
+          docker run --rm "pixelatores:smoke-${{ matrix.arch }}" echo "Base image OK (${{ matrix.arch }})"
 
-      # Push base image
-      - name: Push base Docker image
+      - name: Build test image (local only)
         uses: docker/build-push-action@v7
         with:
           context: .
-          target: build
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          target: test
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: experiment-summary-test:${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
 
-      # Build test image locally only
-      - name: Build test image (local only)
+      - name: Run Quarto smoke test
         run: |
-          TAG="${{ steps.picksha.outputs.sha_image }}"
-          TAG="${TAG##*:}"
-          docker build \
-            --target test \
-            -t experiment-summary-test:$TAG .
-
-      # Run CI tests inside local test image
-      - name: Run R CMD check & Quarto smoke test
-        run: |
-          TAG="${{ steps.picksha.outputs.sha_image }}"
-          TAG="${TAG##*:}"
           docker run --rm \
             -v ${{ github.workspace }}:/workspace \
             -w /workspace \
-            experiment-summary-test:$TAG \
+            experiment-summary-test:${{ matrix.arch }} \
             /bin/bash -c "\
               cd inst/quarto/ && \
               quarto render pixelatorES.qmd \
@@ -121,3 +113,113 @@ jobs:
                 -P debug_mode=true \
                 -P test_mode=true \
                 --output testrun.html"
+
+      - name: Push platform digest
+        id: push_digest
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: build
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: |
+            type=image,"name=${{ env.GHCR_IMAGE }},${{ env.ECR_IMAGE }},${{ env.QUAY_IMAGE }}",push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      - name: Export platform digest
+        env:
+          DIGEST: ${{ steps.push_digest.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          if [[ -z "${DIGEST}" ]]; then
+            echo "::error::Missing image digest output from build-push-action"
+            exit 1
+          fi
+          mkdir -p /tmp/digests
+          printf '%s\n' "${DIGEST}" > "/tmp/digests/${ARCH}.txt"
+
+      - name: Upload platform digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: /tmp/digests/${{ matrix.arch }}.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  merge-manifest:
+    name: "Merge and push multi-arch manifests"
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download platform digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+
+      - name: Set up build environment
+        uses: ./.github/actions/setup-image-build-env
+        with:
+          quay-username: ${{ secrets.QUAY_IO_USERNAME }}
+          quay-password: ${{ secrets.QUAY_IO_PASSWORD }}
+          setup-qemu: "false"
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.GHCR_IMAGE }}
+            ${{ env.ECR_IMAGE }}
+            ${{ env.QUAY_IMAGE }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+
+      - name: Create and push multi-arch manifests
+        env:
+          TAG_NAMES: ${{ steps.meta.outputs.tag-names }}
+        run: |
+          set -euo pipefail
+
+          AMD64_DIGEST="$(tr -d '[:space:]' < /tmp/digests/amd64.txt)"
+          ARM64_DIGEST="$(tr -d '[:space:]' < /tmp/digests/arm64.txt)"
+
+          for digest in "${AMD64_DIGEST}" "${ARM64_DIGEST}"; do
+            if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::Invalid digest '${digest}'"
+              exit 1
+            fi
+          done
+
+          mapfile -t TAG_LIST < <(printf '%s\n' "${TAG_NAMES}" | sed '/^[[:space:]]*$/d')
+          if [[ "${#TAG_LIST[@]}" -eq 0 ]]; then
+            echo "::error::No tags generated by docker/metadata-action"
+            exit 1
+          fi
+
+          for image in "${GHCR_IMAGE}" "${ECR_IMAGE}" "${QUAY_IMAGE}"; do
+            tag_args=()
+            for tag_name in "${TAG_LIST[@]}"; do
+              tag_args+=(--tag "${image}:${tag_name}")
+            done
+            echo "Creating multi-arch manifest for ${image}: ${TAG_LIST[*]}"
+            docker buildx imagetools create \
+              "${tag_args[@]}" \
+              "${image}@${AMD64_DIGEST}" \
+              "${image}@${ARM64_DIGEST}"
+
+            first_ref="${image}:${TAG_LIST[0]}"
+            echo "Inspecting published manifest ${first_ref}"
+            manifest_info="$(docker buildx imagetools inspect "${first_ref}")"
+            printf '%s\n' "${manifest_info}"
+            grep -q "linux/amd64" <<< "${manifest_info}"
+            grep -q "linux/arm64" <<< "${manifest_info}"
+          done
