@@ -1,7 +1,7 @@
 # ----------------------- Base image -----------------------
 FROM ghcr.io/pixelgentechnologies/pixelatorr:sha-5de8433 AS build
 ARG QUARTO_VERSION="1.5.54"
-ARG TARGETARCH=amd64
+ARG TARGETARCH
 ARG GITHUB_PAT=
 # Set the environment variable for the GitHub Personal Access Token
 # This is needed to access private repositories during the build process
