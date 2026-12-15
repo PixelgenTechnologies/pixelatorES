@@ -35,7 +35,7 @@ document.addEventListener("DOMContentLoaded", function() {
           return;
         }
         try {
-          const widget = HTMLWidgets.find(el.id);
+          const widget = HTMLWidgets.find("#" + el.id);
           if (widget && typeof widget.resize === "function") {
             widget.resize();
           }
