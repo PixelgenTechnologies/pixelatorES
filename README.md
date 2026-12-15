@@ -95,6 +95,7 @@ The report can also be rendered in RStudio by opening a copy of the `.qmd` file 
 
 The ES can be run in a Docker container with `pixelatorR` pre-installed using the `run_ES_docker.sh` bash script in the `utility/` directory.
 The script downloads the Docker image from ghcr (or runs one that is available locally) and runs the ES in the container.
+Published images include both `linux/amd64` and `linux/arm64` manifests, so Docker picks the native architecture on Apple Silicon.
 
 ##### Configuration
 

@@ -1,6 +1,7 @@
 # ----------------------- Base image -----------------------
-FROM ghcr.io/pixelgentechnologies/pixelatorr:sha-5de8433 as build
+FROM ghcr.io/pixelgentechnologies/pixelatorr:sha-5de8433 AS build
 ARG QUARTO_VERSION="1.5.54"
+ARG TARGETARCH
 ARG GITHUB_PAT=
 # Set the environment variable for the GitHub Personal Access Token
 # This is needed to access private repositories during the build process
@@ -9,7 +10,7 @@ ENV GITHUB_PAT=${GITHUB_PAT}
 RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/* &&\
     export QUARTO_VERSION=${QUARTO_VERSION} &&\
     mkdir -p /opt/quarto/${QUARTO_VERSION} &&\
-    curl -o quarto.tar.gz -L "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-amd64.tar.gz" &&\
+    curl -o quarto.tar.gz -L "https://github.com/quarto-dev/quarto-cli/releases/download/v${QUARTO_VERSION}/quarto-${QUARTO_VERSION}-linux-${TARGETARCH}.tar.gz" &&\
     tar -zxvf quarto.tar.gz -C "/opt/quarto/${QUARTO_VERSION}" --strip-components=1 &&\
     rm quarto.tar.gz
 ENV PATH=/opt/quarto/$QUARTO_VERSION/bin:$PATH
