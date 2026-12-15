@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Sample metrics DataTable shows correctly when switching hashed Key metrics tabs (`HTMLWidgets.find` now uses a `#` id selector).
 - The `edgelist_aggregate` workflow picks the PXL file of the last pipeline step that ran. Before, a run without the analysis step used the `graph` PXL file even when `graph_collapse`, `denoise` or `sample_calling` had changed the graph since, and a hashed run found no PXL file at all.
 
 ## [0.18.1] 2026-12-01
